@@ -28,7 +28,6 @@ class XmppSender:
         })
         self.client.add_event_handler("session_start", self._on_session_start)
         self.client.add_event_handler("disconnected", self._on_disconnected)
-        self.client.add_event_handler("connection_failed", self._on_connection_failed)
         self.client.add_event_handler("failed_auth", self._on_failed_auth)
         self.client.add_event_handler("message", self._on_message)
         self.client.add_event_handler("message_error", self._on_message_error)
@@ -40,6 +39,8 @@ class XmppSender:
         print(f"ERROR: XMPP delivery error from {msg['from']}: {msg['error']['condition']} {msg['error']['text']}")
 
     async def _on_session_start(self, _event):
+        if self._reconnect_task and not self._reconnect_task.done():
+            self._reconnect_task.cancel()
         self._reconnect_delay = 2.0
         self.client.send_presence()
         self._ready.set()
@@ -48,11 +49,6 @@ class XmppSender:
     def _on_disconnected(self, _event):
         self._ready.clear()
         print("WARNING: XMPP disconnected")
-        self._schedule_reconnect()
-
-    def _on_connection_failed(self, _event):
-        self._ready.clear()
-        print("WARNING: XMPP connection attempt failed")
         self._schedule_reconnect()
 
     def _on_failed_auth(self, _event):
@@ -73,7 +69,7 @@ class XmppSender:
             await asyncio.sleep(delay)
         except asyncio.CancelledError:
             return
-        if self._stopping:
+        if self._stopping or self._ready.is_set() or self.client.transport is not None:
             return
         try:
             self.client.connect()
