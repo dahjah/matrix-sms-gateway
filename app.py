@@ -105,7 +105,15 @@ async def shutdown_event():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "ok", "message": "Service is running"}
+    if BACKEND == "xmpp":
+        ready = bool(xmpp_sender and xmpp_sender.is_ready)
+        if not ready:
+            return JSONResponse(
+                {"status": "degraded", "backend": "xmpp", "xmpp_ready": False},
+                status_code=503,
+            )
+        return {"status": "ok", "backend": "xmpp", "xmpp_ready": True}
+    return {"status": "ok", "backend": BACKEND, "message": "Service is running"}
 
 async def find_dm_room(client: AsyncClient, target_jid: str) -> Optional[str]:
     """

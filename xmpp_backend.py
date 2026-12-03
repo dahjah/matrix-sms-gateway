@@ -78,6 +78,10 @@ class XmppSender:
             self._reconnect_task = None
             self._schedule_reconnect()
 
+    @property
+    def is_ready(self) -> bool:
+        return self._ready.is_set()
+
     def start(self):
         self._stopping = False
         self.client.connect()
